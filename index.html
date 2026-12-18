@@ -87,7 +87,21 @@ a.spot{display:block}
   .lbLink .lab{margin:0;padding:6px 14px;border:1px solid currentColor;border-radius:999px;font-size:.7em}
   #lbLinks{margin-top:10px;gap:10px}
 }
-#lb.swap #lbImg,#lb.swap #lbCap{opacity:0}
+/* page 91's text, set as text: the book's typewriter face on a darker panel, so it reads easily over the blurred forest */
+#lbText{position:relative;overflow:auto;overscroll-behavior:contain;pointer-events:auto;padding:44px 52px 40px;background:rgba(14,22,10,.64);color:#fff;
+  border-radius:2px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-family:"American Typewriter",Georgia,serif;font-size:17px;line-height:1.62;text-align:left;transition:opacity .18s}
+#lbText[hidden],#lbImg[hidden]{display:none}
+#lbText.two{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
+#lbText p{margin:0 0 .95em}
+#lbText .name,#lbText h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:normal}
+#lbText .name{font-size:1.75em;line-height:1.2;margin:0 0 .3em}
+#lbText .dates{margin:0 0 1.5em;opacity:.86}
+#lbText h2{font-size:1.28em;line-height:1.3;margin:0 0 .5em}
+#lbText p+h2{margin-top:1.35em}
+#lbText .cite{text-align:right;font-size:.9em;opacity:.8;margin:0}
+#lbText:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:3px}
+@media (max-width:700px){#lbText{padding:26px 22px 22px;font-size:15px;line-height:1.58}}
+#lb.swap #lbImg,#lb.swap #lbCap,#lb.swap #lbText{opacity:0}
 .lbBtn{position:absolute;border:0;background:transparent;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
 .lbBtn svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .lbBtn[hidden]{display:none}
@@ -124,13 +138,13 @@ a.spot{display:block}
 <div id="lb" role="dialog" aria-modal="true" aria-label="Photo" hidden>
   <img id="lbBg" alt="">
   <div id="lbVeil"></div>
-  <figure id="lbFig"><img id="lbImg" alt=""><figcaption id="lbCap"><div id="lbMain"></div><div id="lbHead"></div><div id="lbDesc"></div><div id="lbLinks"></div></figcaption></figure>
+  <figure id="lbFig"><div id="lbText" tabindex="0" hidden></div><img id="lbImg" alt=""><figcaption id="lbCap"><div id="lbMain"></div><div id="lbHead"></div><div id="lbDesc"></div><div id="lbLinks"></div></figcaption></figure>
   <button class="lbBtn" id="lbPrev" aria-label="Previous photo"><svg viewBox="0 0 20 38"><path d="M18 2 2 19l16 17"/></svg></button>
   <button class="lbBtn" id="lbNext" aria-label="Next photo"><svg viewBox="0 0 20 38"><path d="M2 2l16 17L2 36"/></svg></button>
   <button class="lbBtn" id="lbClose" aria-label="Close"><svg viewBox="0 0 22 22"><path d="M3 3l16 16M19 3 3 19"/></svg></button>
 </div>
 
-<script src="album.js?v=e23f7d4c1c"></script>
+<script src="album.js?v=874aa37252"></script>
 <script>
 (() => {
 const A = window.ALBUM, views = A.views, seq = A.sequence;
@@ -318,7 +332,7 @@ function moveArrows(v, ms, delay) {
   for (const el of [prevBtn, nextBtn]) el.style.transition = ms ? `left ${ms}ms cubic-bezier(.65,0,.35,1) ${delay || 0}ms` : 'none';
   prevBtn.style.left = a + 'px'; nextBtn.style.left = b + 'px';
 }
-function photoLabel(f) { const p = A.photos[f]; return p.caption || p.heading || 'Photo'; }
+function photoLabel(f) { const p = A.photos[f]; return p.caption || p.heading || p.label || 'Photo'; }
 function renderSpots() {
   spotsEl.textContent = ''; flat.querySelectorAll('.spot').forEach(b => b.remove());
   if (anim) return;
@@ -506,7 +520,7 @@ $('#stage').addEventListener('pointerup', ev => {
 
 /* ---------- the full view ---------- */
 const lb = $('#lb'), lbBg = $('#lbBg'), lbImg = $('#lbImg'), lbCap = $('#lbCap'), lbMain = $('#lbMain'), lbHead = $('#lbHead'), lbFig = $('#lbFig');
-const lbDesc = $('#lbDesc'), lbLinks = $('#lbLinks');
+const lbDesc = $('#lbDesc'), lbLinks = $('#lbLinks'), lbText = $('#lbText');
 const lbPrev = $('#lbPrev'), lbNext = $('#lbNext'), lbClose = $('#lbClose');
 let lbIndex = -1, lbToken = 0, lbOpener = null;
 const viewsOf = {};
@@ -539,16 +553,38 @@ function keepHyphens(el, text) {
     else el.appendChild(document.createTextNode(part));
   }
 }
+// a page's text: its name and dates, then its paragraphs; on a wide screen in two columns, the second from its first heading
+function setText(blocks) {
+  lbText.textContent = ''; lbText.scrollTop = 0;
+  const cols = [document.createElement('div'), document.createElement('div')];
+  let c = 0;
+  for (const b of blocks) {
+    if (b.k === 'head') {
+      const n = document.createElement('p'); n.className = 'name'; n.textContent = b.lines[0];
+      const d = document.createElement('p'); d.className = 'dates';
+      b.lines.slice(1).forEach((l, i) => { if (i) d.appendChild(document.createElement('br')); d.appendChild(document.createTextNode(l)); });
+      cols[c].append(n, d); continue;
+    }
+    if (b.k === 'h') c = 1;
+    const el = document.createElement(b.k === 'h' ? 'h2' : 'p');
+    if (b.k === 'cite') el.className = 'cite';
+    keepHyphens(el, b.t); cols[c].appendChild(el);
+  }
+  lbText.append(...cols);
+}
 async function show(first) {
   const token = ++lbToken, f = seq[lbIndex], p = A.photos[f];
   lbPrev.hidden = lbIndex <= 0; lbNext.hidden = lbIndex >= seq.length - 1;
   if (!first) { lb.classList.add('swap'); await Promise.all([load(p.src), new Promise(r => setTimeout(r, 140))]); if (token !== lbToken) return; }
   lb.dataset.theme = p.theme;
-  lbImg.src = p.src; lbBg.src = p.src;
+  lbBg.src = p.src; lbImg.hidden = !!p.text; lbText.hidden = !p.text;
+  lb.setAttribute('aria-label', p.text ? p.label : 'Photo');
+  if (p.text) setText(p.text); else lbImg.src = p.src;
   const main = p.caption || p.heading, sub = p.caption ? p.heading : '';
   keepHyphens(lbMain, main || ''); lbHead.textContent = sub || ''; lbCap.hidden = !main;
   lbImg.alt = main || 'Photo';
   lbCap.classList.toggle('work', !!p.work);
+  if (p.text) lbCap.hidden = true;                  // the text holds its own heading
   keepHyphens(lbDesc, p.desc || ''); lbLinks.textContent = '';
   for (const ln of p.links || []) {                 // the links page: each code, large enough to scan, and a link
     const a = document.createElement('a');
@@ -567,6 +603,14 @@ function layoutLB() {
   if (lbIndex < 0) return;
   const p = A.photos[seq[lbIndex]], vw = innerWidth, vh = innerHeight;
   const side = vw < 700 ? 44 : 80, top = 56, bottom = 34;
+  if (p.text) {                                     // the text panel: two columns where they fit, else one that scrolls
+    const two = vw - 2 * side >= 900;
+    lbText.classList.toggle('two', two);
+    lbText.style.width = Math.min(vw - 2 * side, two ? 1120 : 640) + 'px';
+    lbText.style.maxHeight = (vh - top - bottom) + 'px';
+    lbFig.style.top = Math.round(top + Math.max(0, (vh - top - bottom - lbText.offsetHeight) / 2)) + 'px';
+    return;
+  }
   let s = Math.min((vw - 2 * side) / p.w, (vh - top - bottom) / p.h);
   lbCap.style.maxWidth = Math.min(vw * .9, Math.max(p.w * s, 560)) + 'px';
   const capH = lbCap.hidden ? 0 : lbCap.offsetHeight + 18;

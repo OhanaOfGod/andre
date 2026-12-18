@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L’histoire d’André</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#fdfdfd}
+body{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#111;touch-action:pan-y}
+button{font:inherit;color:inherit}
+#stage{position:fixed;inset:0}
+
+/* the book stage, laid out in the recording's own units (its CSS pixels) and scaled to the window */
+#world{position:absolute;left:0;top:0;width:994px;height:503px;transform-origin:0 0}
+#book{position:absolute;left:0;top:0;width:994px;height:503px;transform-origin:0 0;perspective:2000px}
+#cv{position:absolute;left:0;top:0;width:994px;height:547px;pointer-events:none}
+#spots{position:absolute;left:0;top:0;width:994px;height:503px}
+#leaf{position:absolute;left:497px;top:0;width:497px;height:503px;transform-origin:0 50%;transform-style:preserve-3d;display:none;pointer-events:none}
+#leaf .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat}
+#leaf .back{transform:rotateY(180deg)}
+#leaf .shade{position:absolute;inset:0;background:#000;opacity:0}
+#flat{position:absolute;display:none}
+#flat img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+#flat[data-kind=wrap]{box-shadow:0 2px 7px rgba(0,0,0,.22)}
+#flat[data-kind=front]{box-shadow:3px 4px 10px rgba(0,0,0,.33)}
+#flat[data-kind=back]{box-shadow:-4px 5px 12px rgba(0,0,0,.33)}
+/* the cover wrap folding shut onto one cover, the other cover swinging under it (and opening back out) */
+#wf{position:absolute;display:none;transform-origin:0 0;perspective:2000px;pointer-events:none}
+#wf>div{position:absolute;top:0;width:50%;height:100%;background-repeat:no-repeat;background-size:100% 100%}
+#wf .lf{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#wf .shade{position:absolute;inset:0;background:#000;opacity:0}
+
+.spot{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:zoom-in;transition:box-shadow .15s,background-color .15s}
+.spot:hover{box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),0 0 0 1px rgba(0,0,0,.2);background:rgba(255,255,255,.07)}
+.spot:focus-visible{outline:2px solid #2f6fd8;outline-offset:1px}
+a.spot{display:block}
+.spot.go{cursor:pointer;border-radius:3px}
+.spot.go:hover{box-shadow:0 0 0 1px rgba(0,0,0,.16),0 4px 14px rgba(0,0,0,.12);background:transparent}
+
+.arrow{position:absolute;top:224px;width:23px;height:48px;padding:0;border:1px solid #9d9f9f;border-radius:4px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.arrow svg{width:9px;height:16px;stroke:#2e3137;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.arrow:disabled{opacity:.35;cursor:default}
+.arrow:focus-visible{outline:2px solid #2f6fd8;outline-offset:2px}
+.arrow:not(:disabled):hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 5px);left:4px;background:#2b2b2b;color:#fff;font-size:10px;line-height:1;padding:3px 5px;border-radius:2px;white-space:nowrap;pointer-events:none}
+
+.label{position:absolute;top:511px;height:31.5px;min-width:41px;padding:0 5px;background:#271a12;color:#fff;font-size:15.5px;line-height:31.5px;text-align:center;border-radius:2px;white-space:nowrap;pointer-events:none}
+#labR{transform:translateX(-100%)}
+.label:empty{display:none}
+
+/* the full view of one photo */
+#lb{position:fixed;inset:0;z-index:10;overflow:hidden;opacity:0;transition:opacity .22s ease}
+#lb.on{opacity:1}
+#lb[hidden]{display:none}
+#lbBg{position:absolute;left:-10%;top:-10%;width:120%;height:120%;object-fit:cover;transition:opacity .2s}
+#lb[data-theme=dark] #lbBg{filter:blur(46px) saturate(1.1) brightness(.6)}
+#lb[data-theme=light] #lbBg{filter:blur(46px) saturate(1.05) brightness(1.06)}
+#lbVeil{position:absolute;inset:0}
+#lb[data-theme=dark] #lbVeil{background:rgba(0,0,0,.2)}
+#lb[data-theme=light] #lbVeil{background:rgba(255,255,255,.42)}
+#lbFig{position:absolute;left:0;right:0;margin:0;display:flex;flex-direction:column;align-items:center;pointer-events:none}
+#lbImg{display:block;box-shadow:0 12px 40px rgba(0,0,0,.35);transition:opacity .18s;pointer-events:auto}
+#lbCap{margin-top:18px;text-align:center;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-size:19px;line-height:1.4;pointer-events:auto;transition:opacity .18s}
+#lbCap[hidden]{display:none}
+#lb[data-theme=dark] #lbCap{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35)}
+#lb[data-theme=light] #lbCap{color:#111;text-shadow:0 0 2px rgba(255,255,255,.75),0 0 14px rgba(255,255,255,.55)}
+#lbHead{font-size:.82em;font-style:italic;opacity:.85;margin-top:4px}
+#lbHead:empty{display:none}
+/* the links page: a work's title, its source line above, a line about it, then its codes */
+#lbCap.work:not([hidden]){display:flex;flex-direction:column;align-items:center}
+#lbCap.work #lbMain{font-style:italic;font-size:1.12em}
+#lbCap.work #lbHead{order:-1;font-style:normal;font-size:.62em;letter-spacing:.16em;text-transform:uppercase;opacity:.78;margin:0 0 6px}
+#lbDesc{font-size:.8em;opacity:.9;margin-top:4px;max-width:34em}
+#lbDesc:empty,#lbLinks:empty{display:none}
+#lbLinks{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 22px;margin-top:16px}
+.lbLink{display:flex;flex-direction:column;align-items:center;color:inherit;text-decoration:none;border-radius:8px}
+.lbLink .qr{display:block;background:#fff;padding:6px;border-radius:7px;box-shadow:0 4px 18px rgba(0,0,0,.28);transition:transform .15s,box-shadow .15s}
+.lbLink .qr img{display:block;width:116px;height:116px;image-rendering:pixelated}
+.lbLink .lab{font-size:.74em;margin-top:8px}
+.lbLink .lab::after{content:" \2197";opacity:.7}
+.lbLink:hover .qr{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.32)}
+.lbLink:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+@media (max-height:640px){.lbLink .qr img{width:84px;height:84px}}
+/* a phone held sideways cannot scan its own screen: plain buttons, so the picture keeps its room */
+@media (max-height:480px),(pointer:coarse) and (max-height:600px){
+  .lbLink .qr{display:none}
+  .lbLink .lab{margin:0;padding:6px 14px;border:1px solid currentColor;border-radius:999px;font-size:.7em}
+  #lbLinks{margin-top:10px;gap:10px}
+}
+#lb.swap #lbImg,#lb.swap #lbCap{opacity:0}
+.lbBtn{position:absolute;border:0;background:transparent;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+.lbBtn svg{stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lbBtn[hidden]{display:none}
+.lbBtn:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+#lbClose{top:14px;right:16px;width:44px;height:44px}
+#lbClose svg{width:22px;height:22px}
+#lbPrev,#lbNext{top:50%;width:56px;height:96px;margin-top:-48px}
+#lbPrev svg,#lbNext svg{width:20px;height:38px}
+#lbPrev{left:10px}
+#lbNext{right:10px}
+#lb[data-theme=dark] .lbBtn{color:rgba(255,255,255,.92);filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#lb[data-theme=light] .lbBtn{color:rgba(0,0,0,.78);filter:drop-shadow(0 0 2px rgba(255,255,255,.75))}
+@media (max-width:700px){#lbPrev,#lbNext{width:40px}#lbPrev{left:0}#lbNext{right:0}}
+@media (prefers-reduced-motion:reduce){#lb,#lbImg,#lbCap,#lbBg{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="book">
+      <canvas id="cv"></canvas>
+      <div id="spots"></div>
+      <div id="leaf"><div class="face front"><div class="shade"></div></div><div class="face back"><div class="shade"></div></div></div>
+    </div>
+    <div id="wf"><div class="fx"></div><div class="lf"><div class="shade"></div></div></div>
+    <div id="flat"><img id="flatImg" alt=""></div>
+    <button class="arrow" id="prev" data-tip="Previous" aria-label="Previous"><svg viewBox="0 0 9 16"><path d="M7.5 1.5 1.5 8l6 6.5"/></svg></button>
+    <button class="arrow" id="next" data-tip="Next" aria-label="Next"><svg viewBox="0 0 9 16"><path d="M1.5 1.5 7.5 8l-6 6.5"/></svg></button>
+    <div class="label" id="labL"></div>
+    <div class="label" id="labR"></div>
+  </div>
+</div>
+
+<div id="lb" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+  <img id="lbBg" alt="">
+  <div id="lbVeil"></div>
+  <figure id="lbFig"><img id="lbImg" alt=""><figcaption id="lbCap"><div id="lbMain"></div><div id="lbHead"></div><div id="lbDesc"></div><div id="lbLinks"></div></figcaption></figure>
+  <button class="lbBtn" id="lbPrev" aria-label="Previous photo"><svg viewBox="0 0 20 38"><path d="M18 2 2 19l16 17"/></svg></button>
+  <button class="lbBtn" id="lbNext" aria-label="Next photo"><svg viewBox="0 0 20 38"><path d="M2 2l16 17L2 36"/></svg></button>
+  <button class="lbBtn" id="lbClose" aria-label="Close"><svg viewBox="0 0 22 22"><path d="M3 3l16 16M19 3 3 19"/></svg></button>
+</div>
+
+<script src="album.js?v=e23f7d4c1c"></script>
+<script>
+(() => {
+const A = window.ALBUM, views = A.views, seq = A.sequence;
+const $ = s => document.querySelector(s);
+
+/* ---------- geometry ---------- */
+// book images are the recording at 2x: 1988 x 1006 px; the stage is laid out in the recording's CSS px (half that)
+const BW = A.book.w, BH = A.book.h, S = BW / 2;
+const PT = 15, PB = 979, PL = 28, PR = 1960;      // the paper of both pages, in book px (inside the board edge)
+const OVER = 44, OVB = OVER * 2;                    // canvas room below the book for the turning page, design px / book px
+const LAY = {                                       // measured from the recording, relative to the open book's box
+  spread: {arrows: [-40, 1012.5], L: -3, R: 998},
+  wrap:   {rect: [65, 37, 867, 423.5], arrows: [-40, 1012.5], L: -3, R: 998},
+  front:  {rect: [155.5, -14.4, 546, 533.4], arrows: [68, 782], R: 747},
+  back:   {rect: [256, -13.4, 546, 533.4], arrows: [190.5, 869.5], L: 247},
+};
+const CONTENT = {x0: -40, x1: 1035.5, y0: -14.4, y1: 542.5};
+// the closed book in the cover views, as a transform of the open book: the right half onto the front cover, the left half onto the back cover
+const half = 497, sx = 546 / half, sy = 533.4 / 503;
+const T_OPEN = {tx: 155.5 - half * sx, ty: -14.4, sx, sy}, T_CLOSE = {tx: 256, ty: -13.4, sx, sy}, ID = {tx: 0, ty: 0, sx: 1, sy: 1};
+const HOVER_E = 129 / (PR - PL);                    // the corner curl shown while the pointer rests on an arrow
+
+const world = $('#world'), book = $('#book'), cv = $('#cv'), ctx = cv.getContext('2d'), spotsEl = $('#spots');
+const leaf = $('#leaf'), leafF = leaf.querySelector('.front'), leafB = leaf.querySelector('.back');
+const shadeF = leafF.querySelector('.shade'), shadeB = leafB.querySelector('.shade');
+const wf = $('#wf'), wfFx = wf.querySelector('.fx'), wfLf = wf.querySelector('.lf'), wfShade = wfLf.querySelector('.shade');
+const flat = $('#flat'), flatImg = $('#flatImg'), prevBtn = $('#prev'), nextBtn = $('#next'), labL = $('#labL'), labR = $('#labR');
+
+let k = 1, cur = 0, anim = null, pending = 0;
+const hover = {dir: 0, to: null, e: 0, target: 0, raf: 0};
+
+/* ---------- images ---------- */
+const imgs = new Map(), loading = new Map();
+function load(src) {
+  if (imgs.has(src)) return Promise.resolve(imgs.get(src));
+  if (!loading.has(src)) {
+    const im = new Image(); im.src = src;
+    loading.set(src, im.decode().catch(() => {}).then(() => { imgs.set(src, im); return im; }));
+  }
+  return loading.get(src);
+}
+function preloadAround(i) {
+  for (const d of [1, -1, 2, -2]) { const v = views[i + d]; if (v) load(v.img); }
+}
+function preloadAll() {
+  const order = views.map((v, i) => i).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur));
+  let n = 0;
+  const step = () => { if (n >= order.length) return; load(views[order[n++]].img).then(() => setTimeout(step, 30)); };
+  step();
+}
+
+/* ---------- fitting the stage to the window ---------- */
+function fit() {
+  const vw = innerWidth, vh = innerHeight, m = 20;
+  const cw = CONTENT.x1 - CONTENT.x0, ch = CONTENT.y1 - CONTENT.y0;
+  k = Math.max(0.2, Math.min(1.25, (vw - 2 * m) / cw, (vh - 2 * m) / ch));
+  const ox = (vw - cw * k) / 2 - CONTENT.x0 * k, oy = (vh - ch * k) / 2 - CONTENT.y0 * k;
+  world.style.transform = `translate(${ox}px,${oy}px) scale(${k})`;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(994 * k * dpr); cv.height = Math.round((503 + OVER) * k * dpr);
+  draw();
+  if (!$('#lb').hidden) layoutLB();
+}
+
+/* ---------- drawing the open book ---------- */
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeSine = t => -(Math.cos(Math.PI * t) - 1) / 2;
+
+function draw() {
+  const W = cv.width, H = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(W / BW, 0, 0, H / (BH + OVB), 0, 0);
+  ctx.imageSmoothingQuality = 'medium';           // 'high' sends Chrome down a slow path: page turns drop to 40 fps
+  if (anim && anim.type === 'curl') return drawCurl(anim.from, anim.to, anim.dir, anim.e);
+  if (anim && anim.type === 'open') {
+    const im = imgs.get(anim.spread.img); if (!im) return;
+    if (anim.r >= .5) ctx.drawImage(im, 0, 0, BW, BH); else ctx.drawImage(im, S, 0, S, BH, S, 0, S, BH);
+    return;
+  }
+  if (anim && anim.type === 'close') {
+    const im = imgs.get(anim.spread.img); if (im) ctx.drawImage(im, 0, 0, S, BH, 0, 0, S, BH);
+    return;
+  }
+  const v = views[cur]; if (v.kind !== 'spread') return;
+  const im = imgs.get(v.img); if (!im) return;
+  if (hover.e > .001 && hover.to) drawCurl(v, hover.to, hover.dir, hover.e);
+  else ctx.drawImage(im, 0, 0, BW, BH);
+}
+
+// where the turning page's top corner is at progress e: it peels down a little first, then sweeps over in an arc
+function corner(dir, e) {
+  const cx = dir > 0 ? PR : PL, dx = dir > 0 ? PL - PR : PR - PL;
+  const bump = (e / HOVER_E) * Math.exp(1 - e / HOVER_E);
+  let x = cx + dx * e, y = PT + 87 * bump + 60 * Math.sin(Math.PI * e);
+  const hx = x - S, hy = y - PT, L = Math.hypot(hx, hy), PW = PR - S;   // the page is bound at the spine
+  if (L > PW) { x = S + hx * PW / L; y = PT + hy * PW / L; }
+  return [x, y];
+}
+function clipHalf(poly, M, n) {                     // the part of a convex polygon on the side n points to
+  const out = [], side = p => (p[0] - M[0]) * n[0] + (p[1] - M[1]) * n[1];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = side(a), db = side(b);
+    if (da >= 0) out.push(a);
+    if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+const reflect = (p, M, n) => { const d = (p[0] - M[0]) * n[0] + (p[1] - M[1]) * n[1]; return [p[0] - 2 * d * n[0], p[1] - 2 * d * n[1]]; };
+function pathOf(poly) { ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); }
+
+function drawCurl(from, to, dir, e) {
+  const a = imgs.get(from.img), b = imgs.get(to.img);
+  if (a) ctx.drawImage(a, 0, 0, BW, BH);
+  if (!b) return;
+  const C = [dir > 0 ? PR : PL, PT], P = corner(dir, e);
+  let nx = C[0] - P[0], ny = C[1] - P[1]; const nl = Math.hypot(nx, ny);
+  if (nl < 1) return;
+  nx /= nl; ny /= nl; const n = [nx, ny], M = [(C[0] + P[0]) / 2, (C[1] + P[1]) / 2];
+  const page = dir > 0 ? [[S, PT], [PR, PT], [PR, PB], [S, PB]] : [[PL, PT], [S, PT], [S, PB], [PL, PB]];
+  const lifted = clipHalf(page, M, n);
+  if (lifted.length < 3) return;
+  const flap = lifted.map(p => reflect(p, M, n));
+  let depth = 1; for (const p of lifted) depth = Math.max(depth, (p[0] - M[0]) * nx + (p[1] - M[1]) * ny);
+  const s = Math.sin(Math.PI * Math.min(1, e)), px = cv.width / BW;
+  // as the page lands, its shading (the dark band and shadow along the spine) fades out, so the finished spread does not snap in
+  const q = Math.min(1, Math.max(0, (e - .75) / .25)), f = 1 - q * q * (3 - 2 * q);
+  const al = x => (x * f).toFixed(4);
+
+  // the page underneath, darkened where the lifted page is close to it
+  ctx.save(); pathOf(lifted); ctx.clip(); ctx.drawImage(b, 0, 0, BW, BH);
+  if (f > 0) {
+    const sd = Math.min(150, depth);
+    const g = ctx.createLinearGradient(M[0], M[1], M[0] + nx * sd, M[1] + ny * sd);
+    g.addColorStop(0, `rgba(0,0,0,${al(.16 + .24 * s)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, BW, BH + OVB);
+  }
+  ctx.restore();
+
+  // the turning page's shadow on whatever lies under it
+  if (f > 0) {
+    ctx.save(); pathOf(flap); ctx.shadowColor = `rgba(0,0,0,${al(.22 + .16 * s)})`; ctx.shadowBlur = (14 + 34 * s) * px;
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();
+  }
+
+  // its back: the facing page of the next spread, mirrored at the spine, then folded over
+  ctx.save(); pathOf(flap); ctx.clip();
+  const r11 = 1 - 2 * nx * nx, r12 = -2 * nx * ny, r22 = 1 - 2 * ny * ny, mn = M[0] * nx + M[1] * ny;
+  ctx.transform(-r11, -r12, r12, r22, 2 * S * r11 + 2 * mn * nx, 2 * S * r12 + 2 * mn * ny);
+  ctx.drawImage(b, 0, 0, BW, BH); ctx.restore();
+
+  // light across the bend
+  if (f > 0) {
+    ctx.save(); pathOf(flap); ctx.clip();
+    const g2 = ctx.createLinearGradient(M[0], M[1], M[0] - nx * depth, M[1] - ny * depth);
+    g2.addColorStop(0, `rgba(0,0,0,${al(.24)})`); g2.addColorStop(.05, `rgba(255,255,255,${al(.22)})`);
+    g2.addColorStop(.3, 'rgba(255,255,255,0)'); g2.addColorStop(1, `rgba(0,0,0,${al(.1)})`);
+    ctx.fillStyle = g2; ctx.fillRect(-BW, -BH, 3 * BW, 3 * BH); ctx.restore();
+  }
+}
+
+/* ---------- views ---------- */
+function setLabel(el, text, x) { el.textContent = text || ''; if (x != null) el.style.left = x + 'px'; }
+function setView(i) {
+  cur = i;
+  const v = views[i], L = LAY[v.kind];
+  if (v.kind === 'spread') { book.style.display = ''; flat.style.display = 'none'; }
+  else {
+    const [x, y, w, h] = L.rect;
+    Object.assign(flat.style, {display: 'block', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'});
+    flat.dataset.kind = v.kind;
+    if (flatImg.getAttribute('src') !== v.img) flatImg.src = v.img;
+    book.style.display = 'none';
+  }
+  moveArrows(v, 0);
+  prevBtn.disabled = false; nextBtn.disabled = false;     // the book loops both ways
+  setLabel(labL, v.labels.L, L.L); setLabel(labR, v.labels.R, L.R);
+  renderSpots(); draw();
+  try { history.replaceState(null, '', '#' + i); } catch (_) {}
+  preloadAround(i);
+}
+
+// the arrows hug the book: during a cover move they glide with it, timed like the book's own move
+function moveArrows(v, ms, delay) {
+  const [a, b] = LAY[v.kind].arrows;
+  for (const el of [prevBtn, nextBtn]) el.style.transition = ms ? `left ${ms}ms cubic-bezier(.65,0,.35,1) ${delay || 0}ms` : 'none';
+  prevBtn.style.left = a + 'px'; nextBtn.style.left = b + 'px';
+}
+function photoLabel(f) { const p = A.photos[f]; return p.caption || p.heading || 'Photo'; }
+function renderSpots() {
+  spotsEl.textContent = ''; flat.querySelectorAll('.spot').forEach(b => b.remove());
+  if (anim) return;
+  const v = views[cur], host = v.kind === 'spread' ? spotsEl : flat;
+  for (const s of v.spots) {
+    const b = document.createElement(s.url ? 'a' : 'button');
+    if (s.url) {
+      b.className = 'spot go'; b.href = s.url; b.target = '_blank'; b.rel = 'noopener noreferrer';
+      b.setAttribute('aria-label', `${s.label} : ${s.title} (nouvel onglet)`); b.title = `${s.label} : ${s.title}`;
+    } else { b.className = 'spot'; b.type = 'button'; b.setAttribute('aria-label', photoLabel(s.p)); }
+    Object.assign(b.style, {left: s.x * 100 + '%', top: s.y * 100 + '%', width: s.w * 100 + '%', height: s.h * 100 + '%'});
+    b.addEventListener('click', ev => { if (swiped) { ev.preventDefault(); return; } if (!s.url) openPhoto(s.p, b); });
+    host.appendChild(b);
+  }
+}
+
+/* ---------- turning ---------- */
+function run(ms, fn) {
+  return new Promise(res => {
+    let t0 = null;                                  // timed from the first frame, so a slow first frame does not skip ahead
+    const tick = now => { if (t0 === null) t0 = now; const t = Math.min(1, (now - t0) / ms); fn(t); if (t < 1) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+}
+const frames = n => new Promise(res => { const f = () => --n ? requestAnimationFrame(f) : res(); requestAnimationFrame(f); });
+function done(j) {
+  anim = null; setView(j);
+  if (pending) { const d = pending; pending = 0; go(d); }
+}
+async function go(dir) {
+  if (anim) { pending = dir; return; }
+  let j = cur + dir;
+  if (j === views.length) j = 1;                    // past the end: the cover wrap (the same as the first view) folds shut onto the front cover again
+  if (j < 0) j = views.length - 2;                  // before the start: the cover wrap (the same as the last view) folds shut onto the back cover
+  const a = views[cur], b = views[j];
+  if (a.kind === 'spread' && b.kind === 'spread') return curl(a, b, dir, j);
+  if (a.kind === 'front' && b.kind === 'spread') return coverMove('open', b, a, j, false);
+  if (a.kind === 'spread' && b.kind === 'front') return coverMove('open', a, b, j, true);
+  if (a.kind === 'spread' && b.kind === 'back') return coverMove('close', a, b, j, false);
+  if (a.kind === 'back' && b.kind === 'spread') return coverMove('close', b, a, j, true);
+  if (a.kind === 'wrap' && (b.kind === 'front' || b.kind === 'back')) return wrapMove(b, j, true);
+  if (b.kind === 'wrap' && (a.kind === 'front' || a.kind === 'back')) return wrapMove(a, j, false);
+  anim = {type: 'cut'};
+  await load(b.img);
+  done(j);
+}
+async function curl(a, b, dir, j) {
+  anim = {type: 'curl', from: a, to: b, dir, e: 0};
+  renderSpots();
+  await Promise.all([load(a.img), load(b.img)]);
+  const e0 = hover.dir === dir && hover.to === b ? hover.e : 0;
+  stopHover();
+  await run(900, t => { anim.e = e0 + (1 - e0) * easeSine(t); draw(); });
+  done(j);
+}
+function bookXform(T) { book.style.transform = `translate(${T.tx}px,${T.ty}px) scale(${T.sx},${T.sy})`; }
+const lerpT = (A_, B_, m) => ({tx: A_.tx + (B_.tx - A_.tx) * m, ty: A_.ty + (B_.ty - A_.ty) * m, sx: A_.sx + (B_.sx - A_.sx) * m, sy: A_.sy + (B_.sy - A_.sy) * m});
+
+// opening the front cover onto the title spread, or closing the back cover over the last spread; reverse runs it backwards
+async function coverMove(type, spreadView, coverView, j, reverse) {
+  anim = {type: 'wait'};
+  await Promise.all([load(spreadView.img), load(coverView.img)]);
+  stopHover();
+  anim = {type, spread: spreadView, r: reverse ? 1 : 0};
+  renderSpots(); labL.textContent = ''; labR.textContent = '';
+  if (type === 'open') {
+    leafF.style.background = `url("${coverView.img}") 0 0/100% 100% no-repeat`;
+    leafB.style.background = 'linear-gradient(to left,#eeeeee,#f8f8f8 50%,#fdfdfd)';
+    leafF.style.boxShadow = '3px 4px 10px rgba(0,0,0,.33)'; leafB.style.boxShadow = 'none';      // as the closed front cover
+  } else {
+    leafF.style.background = `url("${spreadView.img}") 100% 0/200% 100% no-repeat`;
+    leafB.style.background = `url("${coverView.img}") 0 0/100% 100% no-repeat`;
+    leafF.style.boxShadow = 'none'; leafB.style.boxShadow = '-4px 5px 12px rgba(0,0,0,.33)';     // as the closed back cover
+  }
+  // the book's own move: the whole run when opening; in the second part of a close (the first part of a reverse close)
+  const target = views[j], D = 1100;
+  if (type === 'open') moveArrows(target, D);
+  else if (!reverse) moveArrows(target, D * .55, D * .45);
+  else moveArrows(target, D * .55);
+  flat.style.display = 'none'; book.style.display = ''; leaf.style.display = 'block';
+  const frame = t => {
+    const tt = reverse ? 1 - t : t;
+    let r, m;
+    if (type === 'open') { m = easeInOut(tt); r = easeSine(Math.min(1, tt / .8)); bookXform(lerpT(T_OPEN, ID, m)); }
+    else { r = easeSine(Math.min(1, tt / .7)); m = easeInOut(Math.max(0, (tt - .45) / .55)); bookXform(lerpT(ID, T_CLOSE, m)); }
+    anim.r = r;
+    leaf.style.transform = `rotateY(${-180 * r}deg)`;
+    shadeF.style.opacity = (.28 * Math.sin(Math.PI * Math.min(r, .5))).toFixed(3);
+    shadeB.style.opacity = (.12 * Math.sin(Math.PI * Math.max(r, .5))).toFixed(3);
+    // fade the faces, not the leaf: opacity on the leaf itself would flatten its 3D and show the front through the back
+    leafB.style.opacity = type === 'open' && r > .85 ? Math.max(0, 1 - (r - .85) / .15).toFixed(3) : '1';
+    draw();
+  };
+  frame(0);
+  await frames(2);                                  // the 3D layers are prepared while the picture still looks at rest
+  await run(D, frame);
+  leaf.style.display = 'none'; leafB.style.opacity = '1'; book.style.transform = '';
+  done(j);
+}
+
+// the cover wrap (back | front, laid flat) folding shut onto one cover while the other swings under it; unfolding runs it backwards
+const SHADOW = {wrap: [0, 2, 7, .22], front: [3, 4, 10, .33], back: [-4, 5, 12, .33]};   // x, y, blur, alpha: as on #flat
+async function wrapMove(coverView, j, folding) {
+  const side = coverView.kind, otherView = views.find(v => v.kind === (side === 'front' ? 'back' : 'front')), target = views[j];
+  anim = {type: 'wait'};
+  await Promise.all([load(coverView.img), load(otherView.img), load(target.img), load(views[0].img)]);
+  stopHover();
+  anim = {type: 'wrap'};
+  renderSpots();
+  // #wf starts as the flat wrap; folded, its fixed half lies exactly on the closed cover's place
+  const [ox, oy, ow, oh] = LAY.wrap.rect, [cx, cy, cw, ch] = LAY[side].rect, hw = ow / 2;
+  const sx = cw / hw, sy = ch / oh, fixedLeft = side === 'front' ? hw : 0;
+  const T1 = {tx: cx - ox - fixedLeft * sx, ty: cy - oy, sx, sy};
+  Object.assign(wf.style, {left: ox + 'px', top: oy + 'px', width: ow + 'px', height: oh + 'px', display: 'block'});
+  const front = side === 'front', wrapImg = views[0].img;
+  wfLf.style.left = front ? '0' : '50%';
+  wfLf.style.transformOrigin = front ? '100% 50%' : '0 50%';
+  wfLf.style.clipPath = front ? 'inset(-40px 0 -40px -40px)' : 'inset(-40px -40px -40px 0)';   // its shadow stays off the other cover
+  wfLf.style.backgroundImage = `url("${otherView.img}")`;
+  // the fixed cover reaches a hair under the hinge with the wrap's own pixels, so no light shows through the seam; it draws back before the other cover goes edge-on
+  const fixedAt = ext => {
+    const x0 = front ? hw - ext : 0;
+    Object.assign(wfFx.style, {left: x0 + 'px', width: hw + ext + 'px',
+      background: `url("${coverView.img}") ${front ? ext : 0}px 0/${hw}px 100% no-repeat, url("${wrapImg}") ${-x0}px 0/${ow}px 100% no-repeat`});
+  };
+  const sgn = front ? -1 : 1, s0 = SHADOW.wrap, s1 = SHADOW[side], D = 1000, px = v => v.toFixed(3) + 'px';
+  const frame = t => {
+    const tt = folding ? t : 1 - t;
+    const m = easeInOut(tt), r = easeSine(Math.min(1, tt / .8)), T = lerpT(ID, T1, m), sc = T.sx;
+    fixedAt(2 * Math.min(1, Math.max(0, (.49 - r) / .04)));
+    wf.style.transform = `translate(${T.tx}px,${T.ty}px) scale(${T.sx},${T.sy})`;
+    wfLf.style.transform = `rotateY(${sgn * 180 * r}deg)`;                 // away from the viewer, under the other cover
+    wfShade.style.opacity = (.35 * (1 - Math.cos(Math.PI * Math.min(r, .5)))).toFixed(3);
+    const sh = s0.map((v, i) => v + (s1[i] - v) * m);                       // the shadow turns from the wrap's into the cover's
+    wfFx.style.boxShadow = `${px(sh[0] / sc)} ${px(sh[1] / sc)} ${px(sh[2] / sc)} rgba(0,0,0,${sh[3].toFixed(3)})`;
+    wfLf.style.boxShadow = `0 ${px(2 / sc)} ${px(7 / sc)} rgba(0,0,0,${(.22 * Math.max(0, 1 - r / .5)).toFixed(3)})`;
+  };
+  frame(0);                                         // under #flat, which still shows the same picture
+  await frames(2);                                  // the 3D layer is prepared while the picture still looks at rest
+  flat.style.display = 'none'; labL.textContent = ''; labR.textContent = '';
+  flatImg.src = target.img; const ready = flatImg.decode().catch(() => {});
+  moveArrows(target, D);
+  await run(D, frame);
+  await ready;
+  wf.style.display = 'none';
+  done(j);
+}
+
+/* the corner curl while the pointer rests on an arrow, as in the recording */
+function hoverTo(dir) {
+  if (anim) return;
+  if (dir) {
+    const v = views[cur], b = views[cur + dir];
+    if (!b || v.kind !== 'spread' || b.kind !== 'spread' || !imgs.has(b.img)) return;
+    if (hover.dir !== dir) hover.e = 0;
+    hover.dir = dir; hover.to = b; hover.target = HOVER_E;
+  } else hover.target = 0;
+  if (hover.raf) return;
+  let last = null;
+  const tick = now => {
+    const dt = last === null ? 16 : now - last; last = now;
+    const step = HOVER_E * dt / 220;
+    hover.e = hover.target > hover.e ? Math.min(hover.target, hover.e + step) : Math.max(hover.target, hover.e - step);
+    if (!hover.e) hover.to = null;
+    if (!anim) draw();
+    if (hover.e !== hover.target && !anim) hover.raf = requestAnimationFrame(tick); else hover.raf = 0;
+  };
+  hover.raf = requestAnimationFrame(tick);
+}
+function stopHover() { if (hover.raf) cancelAnimationFrame(hover.raf); hover.raf = 0; hover.e = 0; hover.target = 0; hover.to = null; }
+
+prevBtn.addEventListener('click', () => go(-1));
+nextBtn.addEventListener('click', () => go(1));
+prevBtn.addEventListener('mouseenter', () => hoverTo(-1)); prevBtn.addEventListener('mouseleave', () => hoverTo(0));
+nextBtn.addEventListener('mouseenter', () => hoverTo(1)); nextBtn.addEventListener('mouseleave', () => hoverTo(0));
+
+/* swiping the book on touch screens */
+let sx0 = null, sy0 = 0, swiped = false;
+$('#stage').addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; sx0 = ev.clientX; sy0 = ev.clientY; swiped = false; });
+$('#stage').addEventListener('pointerup', ev => {
+  if (sx0 == null) return;
+  const dx = ev.clientX - sx0, dy = ev.clientY - sy0; sx0 = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { swiped = true; go(dx < 0 ? 1 : -1); setTimeout(() => swiped = false, 350); }
+});
+
+/* ---------- the full view ---------- */
+const lb = $('#lb'), lbBg = $('#lbBg'), lbImg = $('#lbImg'), lbCap = $('#lbCap'), lbMain = $('#lbMain'), lbHead = $('#lbHead'), lbFig = $('#lbFig');
+const lbDesc = $('#lbDesc'), lbLinks = $('#lbLinks');
+const lbPrev = $('#lbPrev'), lbNext = $('#lbNext'), lbClose = $('#lbClose');
+let lbIndex = -1, lbToken = 0, lbOpener = null;
+const viewsOf = {};
+views.forEach((v, i) => v.spots.forEach(s => { if (s.p) (viewsOf[s.p] = viewsOf[s.p] || []).push(i); }));
+
+function openPhoto(f, opener) {
+  lbOpener = opener || null; lbIndex = seq.indexOf(f);
+  lb.hidden = false; show(true);
+  requestAnimationFrame(() => lb.classList.add('on'));
+  lbClose.focus({preventScroll: true});
+}
+function closePhoto() {
+  lb.classList.remove('on');
+  const f = seq[lbIndex];
+  setTimeout(() => { lb.hidden = true; lbImg.removeAttribute('src'); lbBg.removeAttribute('src'); }, 230);
+  const vs = viewsOf[f] || [];
+  if (!vs.includes(cur) && vs.length && !anim) {           // browsed to a photo on another page: open the book there
+    const near = vs.reduce((a, b) => Math.abs(b - cur) < Math.abs(a - cur) ? b : a);
+    load(views[near].img).then(() => setView(near));
+    lbOpener = null;
+  }
+  if (lbOpener && document.contains(lbOpener)) lbOpener.focus({preventScroll: true});
+}
+// words joined by a hyphen (roi-soleil, Basse-Normandie) stay on one line
+function keepHyphens(el, text) {
+  el.textContent = '';
+  for (const part of text.split(/(\S+-\S+)/)) {
+    if (!part) continue;
+    if (part.includes('-')) { const s = document.createElement('span'); s.style.whiteSpace = 'nowrap'; s.textContent = part; el.appendChild(s); }
+    else el.appendChild(document.createTextNode(part));
+  }
+}
+async function show(first) {
+  const token = ++lbToken, f = seq[lbIndex], p = A.photos[f];
+  lbPrev.hidden = lbIndex <= 0; lbNext.hidden = lbIndex >= seq.length - 1;
+  if (!first) { lb.classList.add('swap'); await Promise.all([load(p.src), new Promise(r => setTimeout(r, 140))]); if (token !== lbToken) return; }
+  lb.dataset.theme = p.theme;
+  lbImg.src = p.src; lbBg.src = p.src;
+  const main = p.caption || p.heading, sub = p.caption ? p.heading : '';
+  keepHyphens(lbMain, main || ''); lbHead.textContent = sub || ''; lbCap.hidden = !main;
+  lbImg.alt = main || 'Photo';
+  lbCap.classList.toggle('work', !!p.work);
+  keepHyphens(lbDesc, p.desc || ''); lbLinks.textContent = '';
+  for (const ln of p.links || []) {                 // the links page: each code, large enough to scan, and a link
+    const a = document.createElement('a');
+    a.className = 'lbLink'; a.href = ln.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.setAttribute('aria-label', `${ln.label} : ${p.caption} (nouvel onglet)`);
+    const q = document.createElement('span'); q.className = 'qr';
+    const im = document.createElement('img'); im.src = ln.qr; im.alt = ''; q.appendChild(im);
+    const lab = document.createElement('span'); lab.className = 'lab'; lab.textContent = ln.label;
+    a.append(q, lab); lbLinks.appendChild(a);
+  }
+  layoutLB();
+  lb.classList.remove('swap');
+  for (const d of [1, -1]) { const g = seq[lbIndex + d]; if (g) load(A.photos[g].src); }
+}
+function layoutLB() {
+  if (lbIndex < 0) return;
+  const p = A.photos[seq[lbIndex]], vw = innerWidth, vh = innerHeight;
+  const side = vw < 700 ? 44 : 80, top = 56, bottom = 34;
+  let s = Math.min((vw - 2 * side) / p.w, (vh - top - bottom) / p.h);
+  lbCap.style.maxWidth = Math.min(vw * .9, Math.max(p.w * s, 560)) + 'px';
+  const capH = lbCap.hidden ? 0 : lbCap.offsetHeight + 18;
+  s = Math.min((vw - 2 * side) / p.w, (vh - top - bottom - capH) / p.h);
+  const w = Math.max(1, Math.round(p.w * s)), h = Math.max(1, Math.round(p.h * s));
+  lbImg.style.width = w + 'px'; lbImg.style.height = h + 'px';
+  lbFig.style.top = Math.round(top + Math.max(0, (vh - top - bottom - h - capH) / 2)) + 'px';
+}
+function step(d) { const j = lbIndex + d; if (j < 0 || j >= seq.length) return; lbIndex = j; show(false); }
+lbPrev.addEventListener('click', ev => { ev.stopPropagation(); step(-1); });
+lbNext.addEventListener('click', ev => { ev.stopPropagation(); step(1); });
+lbClose.addEventListener('click', ev => { ev.stopPropagation(); closePhoto(); });
+const lbVeil = $('#lbVeil');
+lb.addEventListener('click', ev => { if (ev.target === lb || ev.target === lbVeil || ev.target === lbBg || ev.target === lbFig) closePhoto(); });
+let lx0 = null, ly0 = 0;
+lb.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse') return; lx0 = ev.clientX; ly0 = ev.clientY; });
+lb.addEventListener('pointerup', ev => {
+  if (lx0 == null) return;
+  const dx = ev.clientX - lx0, dy = ev.clientY - ly0; lx0 = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+});
+
+document.addEventListener('keydown', ev => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (!lb.hidden) {
+    if (ev.key === 'Escape') { ev.preventDefault(); closePhoto(); }
+    else if (ev.key === 'ArrowRight') { ev.preventDefault(); step(1); }
+    else if (ev.key === 'ArrowLeft') { ev.preventDefault(); step(-1); }
+    return;
+  }
+  if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); go(1); }
+  else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); go(-1); }
+});
+
+/* ---------- start ---------- */
+addEventListener('resize', fit);
+addEventListener('hashchange', () => {
+  const i = parseInt(location.hash.slice(1), 10);
+  if (Number.isInteger(i) && i >= 0 && i < views.length && i !== cur && !anim) load(views[i].img).then(() => setView(i));
+});
+const fromHash = parseInt(location.hash.slice(1), 10);
+cur = Number.isInteger(fromHash) && fromHash >= 0 && fromHash < views.length ? fromHash : 0;
+load(views[cur].img).then(() => { setView(cur); preloadAll(); });
+fit(); setView(cur);
+})();
+</script>
+</body>
+</html>

@@ -91,7 +91,7 @@ a.spot{display:block}
 #lbText{position:relative;overflow:auto;overscroll-behavior:contain;pointer-events:auto;padding:44px 52px 40px;background:rgba(14,22,10,.64);color:#fff;
   border-radius:2px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-family:"American Typewriter",Georgia,serif;font-size:17px;line-height:1.62;text-align:left;transition:opacity .18s}
 #lbText[hidden],#lbImg[hidden]{display:none}
-#lbText.two{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
+#lbText.two:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
 #lbText p{margin:0 0 .95em}
 #lbText .name,#lbText h2{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:normal}
 #lbText .name{font-size:1.75em;line-height:1.2;margin:0 0 .3em}
